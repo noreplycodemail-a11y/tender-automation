@@ -26,6 +26,7 @@ async function main() {
 
   server.listen(env.port, env.host, () => {
     console.log(`\n  Tender Automation panel: http://${env.host}:${env.port}\n`);
+    console.log(`\n  Tender Automation panel: ${env.port}\n`);
   });
 
   const shutdown = async () => {
