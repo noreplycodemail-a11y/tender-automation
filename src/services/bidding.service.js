@@ -60,7 +60,9 @@ export async function runJob({ job, settings, page, reporter, isCancelled }) {
   }
 
   // ---------- 3. FREIGHT + AMOUNT ----------
-  const freight = parseNumber(info.cells[settings.freightColumnIndex]);
+  const freightText = info.cells[settings.freightColumnIndex];
+  const freightHasDecimal = /\./.test(String(freightText ?? "").trim());
+  const freight = freightHasDecimal ? null : parseNumber(freightText);
   result.freight = freight;
   const amount = computeBidAmount(job, freight, settings);
   const amountText = formatAmount(amount);

@@ -9,7 +9,7 @@
     <dl>
       <dt>Match value</dt><dd><code><%= job.matchValue %></code></dd>
       <dt>Column</dt><dd><%= job.matchColumn === null ? 'any' : job.matchColumn %> (<%= job.matchType %>)</dd>
-      <dt>Bid mode</dt><dd><%= job.bidMode %><% if (job.bidMode === 'fixed') { %> — <%= job.fixedAmount %><% } else { %> — freight x <%= job.multiplier %> + <%= job.addAmount %><% } %></dd>
+      <dt>Bid mode</dt><dd><%= job.bidMode %><% if (job.bidMode === 'fixed') { %> — <%= job.fixedAmount %><% } else { %> — 3-digit freight formula<% } %></dd>
       <dt>Max cap</dt><dd><%= job.maxBidCap || 'none' %></dd>
       <dt>Auto-submit</dt><dd><%= job.autoSubmit ? 'Yes' : 'No (manual save)' %></dd>
     </dl>

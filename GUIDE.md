@@ -22,3 +22,4 @@ Page khulna, list aana, click, filter badalna, amount bharna aur portal message 
 - Pehle Auto Save OFF rakhkar check karo.
 - **All orders** ke saath Auto Save ON karne par saare orders par bid lag sakti hai.
 - Portal automation allow karta hai ya nahi, confirm kar lo.
+npx playwright install chromium

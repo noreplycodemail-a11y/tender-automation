@@ -1,7 +1,7 @@
 // Bid amount ka calculation yaha hota hai. Formula final hone par sirf is file me change karna hai.
 //
 //  fixed   -> admin jo amount de (job.fixedAmount)
-//  formula -> freight * multiplier + addAmount   (<-- yahi placeholder hai, real formula baad me)
+//  formula -> 3-digit freight ke liye first digit ka 2x discount rule
 
 const round2 = (n) => Math.round(n * 100) / 100;
 
@@ -10,14 +10,22 @@ export function parseNumber(text) {
   return Number.isFinite(n) ? n : null;
 }
 
+export function computeThreeDigitFreightBid(freight) {
+  if (!Number.isInteger(freight) || freight < 100 || freight > 999) {
+    throw new Error("Formula sirf 3-digit whole freight par apply hoti hai");
+  }
+
+  const firstDigit = Math.floor(freight / 100);
+  const lastTwoDigits = freight % 100;
+  const discount = firstDigit * 2 + (lastTwoDigits > 50 ? 1 : 0);
+  return freight - discount;
+}
+
 export function computeBidAmount(job, freight, settings = {}) {
   let amount;
 
   if (job.bidMode === "formula") {
-    if (freight === null || freight === undefined || !Number.isFinite(freight)) {
-      throw new Error("Formula mode me freight value valid nahi mili");
-    }
-    amount = freight * (job.multiplier ?? 1) + (job.addAmount ?? 0);
+    amount = computeThreeDigitFreightBid(freight);
   } else {
     amount = job.fixedAmount;
   }

@@ -10,8 +10,10 @@ import * as settings from "../controllers/settings.controller.js";
 import * as api from "../controllers/api.controller.js";
 
 import { JobLog } from "../models/JobLog.js";
+import { BrowserSession } from "../models/BrowserSession.js";
 import { getSettings, updateSettings } from "../services/settings.service.js";
 import { log } from "../services/logger.service.js";
+import { getActiveBrowserSessionId } from "../services/logger.service.js";
 
 const r = Router();
 
@@ -22,21 +24,60 @@ r.post("/logout", auth.doLogout);
 
 // ---- Admin pages ----
 const recent = (n) => JobLog.find().sort({ at: -1 }).limit(n).lean();
-r.get("/", requirePage, wrap(async (req, res) =>
-  res.render("dashboard", { title: "Bidding", cfg: (await getSettings()).autoFill, logs: (await recent(200)).reverse() })));
+r.get("/", requirePage, wrap(async (req, res) => {
+  const settings = await getSettings();
+  const sessionId = getActiveBrowserSessionId();
+  const sessions = await BrowserSession.find().sort({ openedAt: -1 }).limit(500).lean();
+  const logs = sessionId
+    ? await JobLog.find({ browserSession: sessionId }).sort({ at: 1 }).limit(200).lean()
+    : [];
+  res.render("dashboard", { title: "Bidding", cfg: settings.autoFill, logs, sessions, activeSessionId: sessionId });
+}));
 r.post("/autofill", requirePage, wrap(async (req, res) => {
   const b = req.body;
-  const add = Number(b.add);
-  if (b.add === "" || !Number.isFinite(add)) req.session.flash = { type: "error", text: "Enter a number to add" };
-  else {
-    await updateSettings({ autoFill: { enabled: !!b.enabled, add, mode: b.mode === "selected" ? "selected" : "all", autoSave: !!b.autoSave } });
-    await log(null, "info", `Settings: auto fill ${b.enabled ? "on" : "off"}, freight + ${add}, ${b.mode} rows, auto Save ${b.autoSave ? "on" : "off"}`);
-    req.session.flash = { type: "ok", text: "Applied" };
-  }
+  const current = await getSettings();
+  await updateSettings({
+    autoFill: {
+      enabled: !!b.enabled,
+      add: current.autoFill?.add ?? 0,
+      mode: "selected",
+      autoSave: !!b.autoSave,
+    },
+  });
+  await log(null, "info", `Settings: auto fill ${b.enabled ? "on" : "off"}, selected order, fixed 3-digit freight formula, auto Save ${b.autoSave ? "on" : "off"}`);
+  req.session.flash = { type: "ok", text: "Applied" };
   res.redirect("/");
 }));
-r.get("/history", requirePage, wrap(async (req, res) => res.render("history", { title: "History", logs: await recent(1000),
-  runs: await JobLog.countDocuments({ message: /^Filled / }) })));
+r.get("/history", requirePage, wrap(async (req, res) => {
+  const selectedDate = String(req.query.date || "");
+  const selectedSession = String(req.query.session || "");
+  let sessionFilter = {};
+  if (selectedDate) {
+    const start = new Date(`${selectedDate}T00:00:00`);
+    if (!Number.isNaN(start.getTime())) {
+      const end = new Date(start);
+      end.setDate(end.getDate() + 1);
+      sessionFilter.openedAt = { $gte: start, $lt: end };
+    }
+  }
+  const sessions = await BrowserSession.find(sessionFilter).sort({ openedAt: -1 }).limit(500).lean();
+  let filter = {};
+  if (selectedSession) {
+    filter.browserSession = selectedSession;
+  } else if (selectedDate && Object.keys(sessionFilter).length) {
+    filter.browserSession = { $in: sessions.map((s) => s._id) };
+  }
+  const logs = await JobLog.find(filter).sort({ at: -1 }).limit(1000).lean();
+  const runs = await JobLog.countDocuments({ ...filter, message: /^Filled / });
+  res.render("history", {
+    title: "History",
+    logs,
+    runs,
+    sessions,
+    selectedSession,
+    selectedDate,
+  });
+}));
 
 r.get("/jobs", requirePage, wrap(jobs.list));
 r.get("/jobs/:id", requirePage, wrap(jobs.detail));
@@ -56,6 +97,7 @@ r.use("/screenshots", requirePage, express.static(path.join(env.dataDir, "screen
 r.get("/api/status", requireApi, wrap(api.status));
 r.post("/api/browser/open", requireApi, wrap(api.openBrowser));
 r.post("/api/browser/close", requireApi, wrap(api.closeBrowser));
+r.get("/api/activity", requireApi, wrap(api.activity));
 r.post("/api/automation/start", requireApi, wrap(api.startAutomation));
 r.post("/api/automation/stop", requireApi, wrap(api.stopAutomation));
 r.get("/api/tenders/scan", requireApi, wrap(api.scan));

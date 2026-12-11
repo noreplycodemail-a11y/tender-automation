@@ -8,16 +8,24 @@
 </section>
 <form class="card" method="post" action="/autofill">
   <h3>Auto fill on the portal</h3>
-  <div class="form-grid">
-    <label>Bid amount = Freight (Weighted) + <input name="add" type="number" step="any" value="<%= cfg.add %>" required></label>
-    <label>Fill which orders <select name="mode">
-      <option value="all" <%= cfg.mode === 'all' ? 'selected' : '' %>>All orders in the list</option>
-      <option value="selected" <%= cfg.mode === 'selected' ? 'selected' : '' %>>Only the order selected on the portal</option>
-    </select></label>
-  </div>
   <label class="check"><input type="checkbox" name="enabled" <%= cfg.enabled ? 'checked' : '' %>> Auto fill on</label>
   <label class="check"><input type="checkbox" name="autoSave" <%= cfg.autoSave ? 'checked' : '' %>> Click Save automatically after filling</label>
   <div class="row"><button class="btn btn-success">Apply</button></div>
 </form>
-<section class="card"><h3>Live activity</h3><div id="livelog" class="logbox"><% logs.forEach(l => { %><div class="log l-<%= l.level %>"><time><%= new Date(l.at).toLocaleTimeString('en-IN') %></time><%= l.message %></div><% }) %></div></section>
+<section class="card">
+  <div class="between">
+    <h3>Live activity</h3>
+    <label class="activity-filter" id="activity-filter-wrap" <%= activeSessionId ? 'hidden' : '' %>>Browser session
+      <select id="activity-session">
+        <option value="">Select browser session</option>
+        <% sessions.forEach(s => { %>
+          <option value="<%= s._id %>" <%= activeSessionId && activeSessionId === String(s._id) ? 'selected' : '' %>>
+            <%= new Date(s.openedAt).toLocaleString('en-IN') %><%= s.closedAt ? ' - Closed' : ' - Open' %>
+          </option>
+        <% }) %>
+      </select>
+    </label>
+  </div>
+  <div id="livelog" class="logbox"><% logs.forEach(l => { %><div class="log l-<%= l.level %>"><time><%= new Date(l.at).toLocaleTimeString('en-IN') %></time><%= l.message %></div><% }) %></div>
+</section>
 <script defer src="/js/dashboard.js"></script>

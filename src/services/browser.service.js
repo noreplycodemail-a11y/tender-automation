@@ -3,7 +3,8 @@ import { env } from "../config/env.js";
 import { HELPER_SRC } from "./pageHelpers.js";
 import { watcher } from "./watcher.js";
 import { getSettings } from "./settings.service.js";
-import { log } from "./logger.service.js";
+import { log, setActiveBrowserSession, getActiveBrowserSessionId } from "./logger.service.js";
+import { BrowserSession } from "../models/BrowserSession.js";
 import { emit } from "./socket.js";
 
 let context = null;
@@ -22,11 +23,19 @@ export async function open(settings) {
     args: ["--disable-background-timer-throttling", "--disable-renderer-backgrounding"],
   });
 
-  context.on("close", () => {
+  context.on("close", async () => {
+    const sessionId = getActiveBrowserSessionId();
     context = null;
-    log(null, "warn", "Browser closed");
+    if (sessionId) {
+      await log(null, "warn", "Browser closed");
+      await BrowserSession.updateOne({ _id: sessionId }, { closedAt: new Date() });
+      setActiveBrowserSession(null);
+    }
     emit("browser", { open: false });
   });
+
+  const session = await BrowserSession.create({ openedAt: new Date() });
+  setActiveBrowserSession(session._id);
 
   await context.exposeBinding("tbLog", (_, level, message) => log(null, level, message));
   await context.exposeBinding("tbConfig", async () => (await getSettings()).autoFill);
@@ -34,7 +43,7 @@ export async function open(settings) {
   const track = (p) => p.on("framenavigated", (f) => { if (f === p.mainFrame()) log(null, "info", `Page opened: ${f.url().split("?")[0]}${f.url().includes("#") ? " #" + f.url().split("#")[1] : ""}`); });
   context.pages().forEach(track);
   context.on("page", track);
-  log(null, "success", "Browser opened");
+  await log(null, "success", "Browser opened");
 
   // Har naye document me helpers inject
   await context.addInitScript({ content: HELPER_SRC });
@@ -48,6 +57,12 @@ export async function close() {
   if (!context) return;
   const c = context;
   context = null;
+  const sessionId = getActiveBrowserSessionId();
+  if (sessionId) {
+    await log(null, "warn", "Browser closed");
+    await BrowserSession.updateOne({ _id: sessionId }, { closedAt: new Date() });
+  }
+  setActiveBrowserSession(null);
   await c.close().catch(() => {});
   emit("browser", { open: false });
 }
@@ -66,9 +81,9 @@ export function getEbiddingPage(settings) {
 }
 
 export async function status(settings) {
-  if (!context) return { open: false, tabs: [], ebiddingFound: false };
+  if (!context) return { open: false, tabs: [], ebiddingFound: false, sessionId: null };
   const pages = context.pages().filter((p) => !p.isClosed());
   const tabs = [];
   for (const p of pages) tabs.push({ url: p.url(), title: await p.title().catch(() => "") });
-  return { open: true, tabs, ebiddingFound: !!getEbiddingPage(settings) };
+  return { open: true, tabs, ebiddingFound: !!getEbiddingPage(settings), sessionId: getActiveBrowserSessionId() };
 }

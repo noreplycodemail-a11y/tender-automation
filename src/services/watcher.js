@@ -22,13 +22,26 @@ export function watcher() {
     const t0 = performance.now();
     const done = [];
     for (const row of list) {
-      if (cfg.mode === "selected" && !row.querySelector('input[type="radio"]:checked, [aria-checked="true"], [aria-selected="true"]') && row.getAttribute("aria-selected") !== "true") continue;
+      const selected = row.querySelector('input[type="radio"]:checked') ||
+        (row.getAttribute("aria-selected") === "true" ? row : null);
+      if (!selected) continue;
       const input = row.querySelector('input[id*="idBidAmount"]');
       // Only empty or 0 boxes: an amount typed by the vendor is never overwritten.
       if (input.disabled || input.readOnly || !shown(input) || num(input.value) !== 0) continue;
-      const freight = num(text(row.children[col]));
-      if (!(freight > 0)) continue;
-      const amount = String(Math.round((freight + cfg.add) * 100) / 100);
+      const freightText = text(row.children[col]);
+      if (freightText.includes(".")) {
+        once("Freight is decimal, 3-digit whole freight formula not applied", "warn");
+        continue;
+      }
+      const freight = num(freightText);
+      if (!Number.isInteger(freight) || freight < 100 || freight > 999) {
+        once("Freight is not a 3-digit whole number, bid not filled", "warn");
+        continue;
+      }
+      const firstDigit = Math.floor(freight / 100);
+      const lastTwoDigits = freight % 100;
+      const discount = firstDigit * 2 + (lastTwoDigits > 50 ? 1 : 0);
+      const amount = String(freight - discount);
       input.focus();
       Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(input, amount);
       input.dispatchEvent(new Event("input", { bubbles: true }));

@@ -3,6 +3,8 @@ import { getSettings } from "../services/settings.service.js";
 import * as browser from "../services/browser.service.js";
 import { scanTenders, inspectPage } from "../services/portal.service.js";
 import { automation } from "../services/automation.service.js";
+import { getActiveBrowserSessionId } from "../services/logger.service.js";
+import { JobLog } from "../models/JobLog.js";
 
 const ok = (res, extra = {}) => res.json({ ok: true, ...extra });
 
@@ -10,6 +12,16 @@ export async function status(req, res) {
   const settings = await getSettings();
   const counts = Object.fromEntries((await BidJob.aggregate([{ $group: { _id: "$status", n: { $sum: 1 } } }])).map((r) => [r._id, r.n]));
   ok(res, { browser: await browser.status(settings), automation: automation.snapshot(), counts });
+}
+
+export async function activity(req, res) {
+  const sessionId = String(req.query.session || "");
+  if (!sessionId) return ok(res, { logs: [] });
+  const activeSessionId = getActiveBrowserSessionId();
+  if (activeSessionId && sessionId !== activeSessionId) return ok(res, { logs: [] });
+  const filter = { browserSession: sessionId };
+  const logs = await JobLog.find(filter).sort({ at: 1 }).limit(1000).lean();
+  ok(res, { logs });
 }
 
 export async function openBrowser(req, res) {

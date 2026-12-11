@@ -30,6 +30,10 @@ code{background:#eef1f6;padding:1px 6px;border-radius:4px;font-size:12.5px}
 .btn-danger{background:#fff;border-color:#f0c0c0;color:var(--err)} .btn-danger:hover{background:#fdeeee}
 .btn-ghost{background:transparent;border-color:transparent;color:var(--muted)}
 .btn-sm{padding:4px 10px;font-size:12.5px}
+.btn-loading{position:relative;padding-right:38px}
+.btn-loading::after{content:"";position:absolute;right:14px;top:50%;width:12px;height:12px;margin-top:-7px;border:2px solid currentColor;border-right-color:transparent;border-radius:50%;animation:spin .7s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+.activity-filter{width:min(360px,100%);margin:0}
 
 label{display:flex;flex-direction:column;gap:4px;font-weight:600;font-size:13px}
 input,select{font:inherit;padding:8px 10px;border:1px solid #cfd7e3;border-radius:8px;background:#fff;width:100%}
