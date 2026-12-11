@@ -1,0 +1,51 @@
+<div class="between">
+  <h1><%= job.name %></h1>
+  <span class="badge b-<%= job.status %>" id="job-status"><%= job.status %></span>
+</div>
+
+<div class="grid">
+  <section class="card">
+    <h3>Order</h3>
+    <dl>
+      <dt>Match value</dt><dd><code><%= job.matchValue %></code></dd>
+      <dt>Column</dt><dd><%= job.matchColumn === null ? 'any' : job.matchColumn %> (<%= job.matchType %>)</dd>
+      <dt>Bid mode</dt><dd><%= job.bidMode %><% if (job.bidMode === 'fixed') { %> — <%= job.fixedAmount %><% } else { %> — freight x <%= job.multiplier %> + <%= job.addAmount %><% } %></dd>
+      <dt>Max cap</dt><dd><%= job.maxBidCap || 'none' %></dd>
+      <dt>Auto-submit</dt><dd><%= job.autoSubmit ? 'Yes' : 'No (manual save)' %></dd>
+    </dl>
+  </section>
+  <section class="card">
+    <h3>Result</h3>
+    <dl>
+      <dt>Phase</dt><dd id="job-phase"><%= job.phase || '-' %></dd>
+      <% const r = job.result || {}; %>
+      <dt>Freight</dt><dd><%= r.freight ?? '-' %></dd>
+      <dt>Bid amount</dt><dd><%= r.bidAmount ?? '-' %></dd>
+      <dt>Slot → Save</dt><dd><%= r.slotToClickMs != null ? r.slotToClickMs + ' ms' : '-' %></dd>
+      <dt>Portal message</dt><dd><%= r.portalMessage || '-' %></dd>
+      <% if (job.error) { %><dt>Error</dt><dd class="err"><%= job.error %></dd><% } %>
+      <% if (r.screenshot) { %><dt>Screenshot</dt><dd><a href="/screenshots/<%= r.screenshot %>" target="_blank">View</a></dd><% } %>
+    </dl>
+  </section>
+</div>
+
+<div class="row">
+  <% if (job.status === 'queued' || job.status === 'running') { %>
+    <form method="post" action="/jobs/<%= job._id %>/cancel"><button class="btn btn-danger">Cancel</button></form>
+  <% } %>
+  <form method="post" action="/jobs/<%= job._id %>/requeue"><button class="btn">Run again</button></form>
+  <% if (job.status !== 'running') { %>
+    <form method="post" action="/jobs/<%= job._id %>/delete" data-confirm="Delete this record?"><button class="btn btn-ghost">Delete</button></form>
+  <% } %>
+  <a class="btn" href="/jobs">Back</a>
+</div>
+
+<section class="card">
+  <h3>Logs</h3>
+  <div id="livelog" class="logbox" data-job="<%= job._id %>">
+    <% logs.forEach(l => { %>
+      <div class="log l-<%= l.level %>"><time><%= new Date(l.at).toLocaleTimeString('en-IN') %></time> <%= l.message %></div>
+    <% }) %>
+  </div>
+</section>
+<script defer src="/js/jobdetail.js"></script>

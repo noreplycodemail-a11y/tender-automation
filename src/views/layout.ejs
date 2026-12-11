@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title><%= title %> · Tender Automation</title>
+  <link rel="stylesheet" href="/css/app.css">
+  <script defer src="/socket.io/socket.io.js"></script>
+  <script defer src="/js/common.js"></script>
+</head>
+<body>
+  <aside class="sidebar">
+    <div class="brand">Tender<span>Bot</span></div>
+    <nav>
+      <a href="/" class="<%= title === 'Bidding' ? 'active' : '' %>">Bidding</a>
+      <a href="/history" class="<%= title === 'History' ? 'active' : '' %>">History</a>
+      <a href="/settings" class="<%= title === 'Settings' ? 'active' : '' %>">Settings</a>
+    </nav>
+    <form method="post" action="/logout" class="logout">
+      <small><%= admin %></small>
+      <button class="btn btn-ghost btn-sm">Logout</button>
+    </form>
+  </aside>
+  <main class="content">
+    <% if (flash) { %><div class="flash flash-<%= flash.type %>"><%= flash.text %></div><% } %>
+    <%- body %>
+  </main>
+</body>
+</html>

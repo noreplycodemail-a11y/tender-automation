@@ -1,0 +1,6 @@
+<h1>History</h1>
+<p>Auto fill has run <%= runs %> time(s). Latest activity is first.</p>
+<div class="card table-wrap"><table>
+  <tr><th>Time</th><th>Activity</th></tr>
+  <% logs.forEach(l => { %><tr><td><%= new Date(l.at).toLocaleString('en-IN') %></td><td style="white-space:normal"><%= l.message %></td></tr><% }) %>
+</table></div>

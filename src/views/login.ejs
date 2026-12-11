@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Login · Tender Automation</title>
+  <link rel="stylesheet" href="/css/app.css">
+</head>
+<body class="login-body">
+  <form method="post" action="/login" class="login-card">
+    <div class="brand">Tender<span>Bot</span></div>
+    <p class="muted">Admin login</p>
+    <% if (error) { %><div class="flash flash-error"><%= error %></div><% } %>
+    <label>Username <input name="username" autocomplete="username" required autofocus></label>
+    <label>Password <input name="password" type="password" autocomplete="current-password" required></label>
+    <button class="btn btn-primary">Login</button>
+  </form>
+</body>
+</html>

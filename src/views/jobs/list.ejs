@@ -1,0 +1,11 @@
+<h1>History</h1>
+<p>Total <%= jobs.length %>. Confirmed <%= jobs.filter(j => j.status === 'submitted').length %>. Failed <%= jobs.filter(j => j.status === 'failed').length %>.</p>
+<div class="card table-wrap"><table>
+  <tr><th>Order</th><th>Bid amount</th><th>Status</th><th>Portal message</th><th>Time</th></tr>
+  <% jobs.forEach(j => { %><tr>
+    <td><a href="/jobs/<%= j._id %>"><%= j.name %></a></td><td><%= j.result?.bidAmount ?? j.fixedAmount %></td>
+    <td><span class="badge b-<%= j.status %>" data-job-status="<%= j._id %>"><%= j.status %></span></td>
+    <td><%= j.result?.portalMessage || j.error || '-' %></td><td><%= new Date(j.createdAt).toLocaleString('en-IN') %></td>
+  </tr><% }) %>
+</table></div>
+<script defer src="/js/joblist.js"></script>

@@ -1,0 +1,46 @@
+<h1>Settings</h1>
+<form method="post" action="/settings" class="card">
+  <h3>Portal</h3>
+  <div class="form-grid">
+    <label>Portal URL <input name="portalUrl" value="<%= settings.portalUrl %>"></label>
+    <label>Words in the E-Bidding page URL (comma separated) <input name="ebiddingUrlParts" value="<%= settings.ebiddingUrlParts.join(', ') %>"></label>
+    <label>Freight column index (td) <input name="freightColumnIndex" type="number" min="0" value="<%= settings.freightColumnIndex %>"></label>
+    <label>Global max bid cap (0 = off) <input name="globalMaxBidCap" type="number" min="0" step="any" value="<%= settings.globalMaxBidCap %>"></label>
+    <label>Max wait for an order (minutes) <input name="rowWaitMinutes" type="number" min="1" value="<%= settings.rowWaitMinutes %>"></label>
+    <label>Max wait for bidding to open (minutes) <input name="slotWaitMinutes" type="number" min="1" value="<%= settings.slotWaitMinutes %>"></label>
+    <label>Row poll interval (ms) <input name="rowPollMs" type="number" min="200" value="<%= settings.rowPollMs %>"></label>
+  </div>
+
+  <h3>Selectors (change only if the portal changes)</h3>
+  <div class="form-grid one">
+    <label>Tender rows <input name="sel_row" value="<%= settings.selectors.row %>"></label>
+    <label>Row radio button <input name="sel_radio" value="<%= settings.selectors.radio %>"></label>
+    <label>Bid amount input (inside the row) <input name="sel_bidInput" value="<%= settings.selectors.bidInput %>"></label>
+    <label>Save button <input name="sel_saveButton" id="sel-save" value="<%= settings.selectors.saveButton %>"></label>
+    <label>Portal messages (after Save) <input name="sel_messages" value="<%= settings.selectors.messages %>"></label>
+  </div>
+  <div class="row">
+    <button class="btn btn-primary">Save settings</button>
+  </div>
+</form>
+
+<form method="post" action="/settings/reset" data-confirm="Reset all settings?" style="margin-bottom:16px">
+  <button class="btn btn-ghost">Reset to defaults</button>
+</form>
+
+<section class="card">
+  <h3>Inspect page (find the Save button)</h3>
+  <p class="muted small">Open E-Bidding in the browser, press Inspect page, click the Save button in the list, then Save settings.</p>
+  <button class="btn" id="btn-inspect">Inspect page</button>
+  <div id="inspect-out"></div>
+</section>
+
+<section class="card">
+  <h3>Change admin password</h3>
+  <form method="post" action="/settings/password" class="form-grid">
+    <label>Current password <input type="password" name="current" required autocomplete="current-password"></label>
+    <label>New password (min 8) <input type="password" name="next" required minlength="8" autocomplete="new-password"></label>
+    <div><button class="btn">Change password</button></div>
+  </form>
+</section>
+<script defer src="/js/settings.js"></script>
