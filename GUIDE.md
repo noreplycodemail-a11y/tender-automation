@@ -11,7 +11,7 @@
 - **All orders in the list**: har row me bharega.
 - **Only the order selected on the portal**: jis row ka radio button dabaoge, sirf usme.
 - **Auto fill on**: band karoge to kuch nahi bharega.
-- **Click Save automatically**: OFF ho to check karke Save aap dabao. ON ho to bharte hi Save dab jayega.
+- **Click Save automatically**: OFF ho to Save aap dabao. ON ho to amount bharne ke baad Save button clickable hote hi click hoga, confirmation popup me **Yes** bhi automatically click hoga, aur portal ka response Live activity/History me log hoga.
 
 Jis field me aapne khud amount likha hai, use bot nahi badalta. Sirf 0 ya khali field bharta hai.
 

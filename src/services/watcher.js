@@ -2,7 +2,9 @@
 export function watcher() {
   if (window.__watch) return;
   window.__watch = true;
-  let cfg = null, rowCount = 0, queued = false;
+  let cfg = null, rowCount = 0, queued = false, autoSavePending = false;
+  let confirmationPending = false, confirmationDeadline = 0, confirmationPromptLogged = false;
+  let portalResultDeadline = 0;
   const seen = new Set();
   const log = (message, level = "info") => window.tbLog?.(level, message);
   const text = (el) => (el?.innerText || "").replace(/\s+/g, " ").trim();
@@ -10,6 +12,70 @@ export function watcher() {
   const shown = (el) => el.getClientRects().length > 0;
   const rows = () => [...document.querySelectorAll('tr[id*="idUtclVCVendorAssignmentTable"]')]
     .filter((r) => r.querySelector('input[id*="idBidAmount"]'));
+  const labels = (el) => [
+    el.getAttribute("aria-label"),
+    el.getAttribute("title"),
+    el.value,
+    text(el),
+  ].filter(Boolean).map((value) => value.replace(/\s+/g, " ").trim().toLowerCase());
+  const enabled = (el) => !el.disabled &&
+    el.getAttribute("aria-disabled") !== "true" &&
+    !el.closest('.sapMBtnDisabled, [aria-disabled="true"], [disabled]');
+  const buttonCandidates = 'button, [role="button"], .sapMBtn, a, input[type="button"], input[type="submit"]';
+
+  function findEnabledSaveButton() {
+    const candidates = document.querySelectorAll(buttonCandidates);
+    return [...candidates].find((el) => {
+      return labels(el).includes("save") && shown(el) && enabled(el);
+    }) || null;
+  }
+
+  function findSaveConfirmation() {
+    return [...document.querySelectorAll('.sapMDialog, [role="dialog"]')].find((dialog) =>
+      shown(dialog) && /do you want to save/i.test(text(dialog))
+    ) || null;
+  }
+
+  function tryConfirmSave() {
+    if (!confirmationPending) return;
+    const dialog = findSaveConfirmation();
+    if (dialog) {
+      if (!confirmationPromptLogged) {
+        log(`Save confirmation appeared: ${text(dialog).slice(0, 300)}`, "info");
+        confirmationPromptLogged = true;
+      }
+      const yes = [...dialog.querySelectorAll(buttonCandidates)].find((el) =>
+        labels(el).includes("yes") && shown(el) && enabled(el)
+      );
+      if (!yes) return;
+      confirmationPending = false;
+      confirmationPromptLogged = false;
+      portalResultDeadline = Date.now() + 15000;
+      yes.click();
+      log("Clicked Yes on the Save confirmation automatically", "success");
+      return;
+    }
+    if (Date.now() >= confirmationDeadline) {
+      confirmationPending = false;
+      confirmationPromptLogged = false;
+      log("Save confirmation did not appear; check the portal for the bid result", "warn");
+    }
+  }
+
+  function tryAutoSave() {
+    if (!autoSavePending) return;
+    if (!cfg?.autoSave) {
+      autoSavePending = false;
+      return;
+    }
+    const save = findEnabledSaveButton();
+    if (!save) return;
+    autoSavePending = false;
+    confirmationPending = true;
+    confirmationDeadline = Date.now() + 10000;
+    save.click();
+    log("Save button became clickable; clicked automatically", "info");
+  }
 
   function fill() {
     queued = false;
@@ -51,25 +117,41 @@ export function watcher() {
     }
     if (!done.length) return;
     log(`Filled ${done.length} order(s) in ${Math.round(performance.now() - t0)} ms. ${done.join("; ")}`, "success");
-    if (cfg.autoSave) setTimeout(() => {
-      const save = [...document.querySelectorAll("button")].find((b) => text(b) === "Save" && shown(b) && !b.disabled);
-      if (save) save.click();
-      else log("Save button not available, press it yourself", "error");
-    }, 50);
+    if (cfg.autoSave) {
+      autoSavePending = true;
+      tryAutoSave();
+    }
   }
   function once(message, level) {
     if (!seen.has(message)) { seen.add(message); log(message, level); }
   }
   const schedule = () => { if (!queued) { queued = true; queueMicrotask(fill); } };
   new MutationObserver(schedule).observe(document, { subtree: true, childList: true, attributes: true });
+  setInterval(() => {
+    tryAutoSave();
+    tryConfirmSave();
+  }, 25);
 
   let shownNow = new Set();
   setInterval(async () => {
     cfg = (await window.tbConfig?.()) || cfg;
     schedule();
-    const now = new Set([...document.querySelectorAll(".sapMMessageToast, .sapMDialog, .sapMMsgStrip")].filter(shown).map(text).filter(Boolean));
-    for (const m of now) if (!shownNow.has(m)) log(`Portal message: ${m.slice(0, 300)}`, "warn");
+    const now = new Set([...document.querySelectorAll(".sapMMessageToast, .sapMMsgToast, .sapMDialog, .sapMMsgStrip, [role='alert']")].filter(shown).map(text).filter(Boolean));
+    for (const m of now) {
+      if (shownNow.has(m) || /do you want to save/i.test(m)) continue;
+      const level = /success|successfully|saved|submitted|accepted|bid placed/i.test(m)
+        ? "success"
+        : /error|invalid|reject|failed|failure|unable|cannot|can't|not saved|not accepted/i.test(m)
+          ? "error"
+          : "warn";
+      log(`${portalResultDeadline ? "Bid result" : "Portal message"}: ${m.slice(0, 300)}`, level);
+      if (portalResultDeadline && (level === "success" || level === "error")) portalResultDeadline = 0;
+    }
     shownNow = now;
+    if (portalResultDeadline && Date.now() >= portalResultDeadline) {
+      portalResultDeadline = 0;
+      log("Yes was confirmed, but no clear success or failure response appeared. Verify the bid on the portal.", "warn");
+    }
   }, 300);
 
   const onEbidding = () => location.href.includes("ebidding");
