@@ -24,9 +24,10 @@ async function main() {
   io.use((socket, next) => (socket.request.session?.adminId ? next() : next(new Error("unauthorized"))));
   setIO(io);
 
-  server.listen(env.port, env.host, () => {
+  // server.listen(env.port, env.host, () => {
+  server.listen(env.port, () => {
     console.log(`\n  Tender Automation panel: http://${env.host}:${env.port}\n`);
-    console.log(`\n  Tender Automation panel: ${env.port}\n`);
+    // console.log(`\n  Tender Automation panel: ${env.port}\n`);
   });
 
   const shutdown = async () => {
