@@ -17,7 +17,8 @@ const SEARCH_FILTERS = {
   depot: "GORAKHPUR",
 };
 const ALLOWED_SPI = ["1156"];    // jin SPI number pe bid lagani hai, jaise ["1156", "1154"]
-const AUTO_SAVE = false;         // test sahi hone ke baad true karna
+const CLICK_SAVE = true;         // saare amount bharne ke baad Save click karo
+const CONFIRM_SAVE = "No";       // "Do you want to save ?" par: "No" ya "Yes"
 const SEARCH_EVERY_MS = 60_000;  // list aane tak har 1 min Search
 
 const urlMatches = (url, parts) => parts.every((p) => url.includes(p));
@@ -198,6 +199,7 @@ async function configureEbiddingSearch(page) {
 
 // Page se saare orders padhta hai
 // Page se saare orders padhta hai
+// Page se saare orders padhta hai
 function readOrders() {
   const rows = [...document.querySelectorAll("tr")]
     .filter((r) => r.getClientRects().length && r.querySelector('input[id*="idBidAmount"]'));
@@ -205,13 +207,20 @@ function readOrders() {
   const heads = [...rows[0].closest("table").querySelectorAll("thead tr > *")]
     .map((h) => h.innerText.replace(/\s/g, "").toLowerCase());
   const cell = (row, name) => (row.children[heads.indexOf(name)]?.innerText || "").replace(/\s+/g, " ").trim();
-  return rows.map((r) => ({
-    orderId: cell(r, "coforderid"),
-    spi: cell(r, "spi").match(/^\d+/)?.[0] || "",
-    freight: cell(r, "freight"), // SPI ke just baad wala Freight column
-  }));
+  return rows.map((r) => {
+    const input = r.querySelector('input[id*="idBidAmount"]');
+    return {
+      orderId: cell(r, "coforderid"),
+      spi: cell(r, "spi").match(/^\d+/)?.[0] || "",
+      freight: cell(r, "freight"), // SPI ke just baad wala Freight column
+      editable: !input.disabled && !input.readOnly, // expire hone par false
+    };
+  });
 }
 
+const isPending = (o, handled) => o.editable && ALLOWED_SPI.includes(o.spi) && !handled.has(o.orderId);
+
+// Popup aaye to message padh kar band karta hai; na aaye to null
 // Popup aaye to message padh kar band karta hai; na aaye to null
 async function closePopup(page, waitMs) {
   const dialog = page.locator(".sapMDialog:visible").filter({ has: page.locator("button") }).last();
@@ -222,19 +231,27 @@ async function closePopup(page, waitMs) {
   }
   const message = (await dialog.innerText()).replace(/\s+/g, " ").trim();
   const isConfirm = /do you want to save/i.test(message);
-  await dialog.getByRole("button", { name: isConfirm ? /^Yes$/i : /^(OK|Close)$/i }).click();
+  const button = isConfirm ? new RegExp(`^${CONFIRM_SAVE}$`, "i") : /^(OK|Close)$/i;
+  if (isConfirm) await log(null, "info", `Confirm popup: ${message}`);
+
+  await dialog.getByRole("button", { name: button }).click();
   await dialog.waitFor({ state: "hidden", timeout: 5000 }).catch(() => {});
-  return isConfirm ? closePopup(page, 10000) : message;
+
+  if (!isConfirm) return message;
+  await log(null, "info", `${CONFIRM_SAVE} clicked`);
+  // Yes ke baad portal ka result popup aata hai, No ke baad kuch nahi
+  return CONFIRM_SAVE === "Yes" ? closePopup(page, 10000) : null;
 }
 
 // Matching SPI wale orders ek-ek karke select aur fill karta hai
-async function processOrders(page) {
-  const handled = new Set();
+// Matching SPI wale orders fill karta hai, phir ek baar Save
+async function processOrders(page, handled) {
   const rows = page.locator('tr:visible:has(input[id*="idBidAmount"])');
+  let filled = 0;
 
   while (!page.isClosed()) {
     const orders = await page.evaluate(readOrders);
-    const order = orders.find((o) => ALLOWED_SPI.includes(o.spi) && !handled.has(o.orderId));
+    const order = orders.find((o) => isPending(o, handled));
     if (!order) break;
     if (!order.orderId) {
       await log(null, "error", "COF Order Id column not found");
@@ -261,46 +278,69 @@ async function processOrders(page) {
       await input.press("Tab");
       await log(null, "info", `Order ${order.orderId}: freight ${freight} -> bid ${amount}`);
 
-      let message = await closePopup(page, 1500);
-      if (!message && AUTO_SAVE) {
-        await page.locator("button:visible").filter({ hasText: /^\s*Save\s*$/ }).first().click();
-        await log(null, "info", `Order ${order.orderId}: Save clicked`);
-        message = await closePopup(page, 8000);
-      }
-
-      const success = message && /success/i.test(message) && !/error|\bnot\b/i.test(message);
-      if (message && !success) {
+      const message = await closePopup(page, 1500);
+      if (message) {
         await log(null, "error", `Order ${order.orderId} rejected: ${message}`);
         await input.fill("0");
         await input.press("Tab");
         await closePopup(page, 1000);
-      } else if (success) {
-        await log(null, "success", `Order ${order.orderId}: ${message}`);
       } else {
-        await log(null, AUTO_SAVE ? "warn" : "success",
-          AUTO_SAVE ? `Order ${order.orderId}: no reply, verify on portal` : `Order ${order.orderId}: filled, not saved`);
+        filled++;
       }
     } catch (e) {
       await log(null, "error", `Order ${order.orderId} failed: ${e.message}`);
       await closePopup(page, 1000).catch(() => {});
     }
   }
-  await log(null, "info", `Done, ${handled.size} matching order(s) checked (SPI ${ALLOWED_SPI.join(", ")})`);
+  await log(null, "info", `${filled} order(s) filled`);
+
+  if (!CLICK_SAVE || !filled || page.isClosed()) return;
+
+  try {
+    await page.locator("button:visible").filter({ hasText: /^\s*Save\s*$/ }).first()
+      .click({ timeout: 10000 });
+    await log(null, "info", "Save clicked");
+    const result = await closePopup(page, 8000);
+    if (result) await log(null, "warn", `Portal reply: ${result}`);
+  } catch (e) {
+    await log(null, "error", `Save failed: ${e.message}`);
+  }
 }
 
-// List aane tak har 1 min Search, list aate hi orders process
+// Poora cycle: Search -> list -> fill -> expire -> Search ...
 async function waitForListAndProcess(page) {
-  const rows = page.locator('tr:visible:has(input[id*="idBidAmount"])');
-  const startsIn = page.getByText(/^\s*Starts in/i).filter({ visible: true });
+  const handled = new Set();
+  let slotOpen = false;
+  let closedSince = 0;
   let lastSearch = Date.now();
   await log(null, "info", "Waiting for order list");
 
-  while (!page.isClosed() && !(await rows.count())) {
-    if (Date.now() - lastSearch >= SEARCH_EVERY_MS && (await startsIn.count())) {
+  while (!page.isClosed()) {
+    const orders = await page.evaluate(readOrders).catch(() => null);
+
+    if (orders?.some((o) => o.editable)) {
+      closedSince = 0;
+      if (!slotOpen) {
+        slotOpen = true;
+        await log(null, "success", "Order list received, auto Search stopped");
+        await page.waitForTimeout(500); // table poori render hone do
+        continue;
+      }
+      if (orders.some((o) => isPending(o, handled))) await processOrders(page, handled);
+    } else if (orders && slotOpen) {
+      // 3 sec tak band rahe tabhi expire maano (page refresh ke time galti na ho)
+      closedSince ||= Date.now();
+      if (Date.now() - closedSince >= 3000) {
+        slotOpen = false;
+        handled.clear();
+        lastSearch = 0; // turant Search
+        await log(null, "info", "Slot expired, looking for new list");
+      }
+    } else if (orders && Date.now() - lastSearch >= SEARCH_EVERY_MS) {
       try {
         await page.locator("button:visible").filter({ hasText: /^\s*Search\s*$/ }).first()
           .click({ timeout: 10000 });
-        await log(null, "info", "List not here yet, Search clicked");
+        await log(null, "info", "Search clicked");
       } catch (e) {
         await log(null, "warn", `Search click failed: ${e.message}`);
       }
@@ -308,11 +348,6 @@ async function waitForListAndProcess(page) {
     }
     await page.waitForTimeout(200);
   }
-  if (page.isClosed()) return;
-
-  await page.waitForTimeout(500); // table poori render hone do
-  await log(null, "success", "Order list received, auto Search stopped");
-  await processOrders(page);
 }
 
 // Browser open hone ke baad Eye2Serve landing page par menu navigation chalata hai.
