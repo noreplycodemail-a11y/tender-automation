@@ -5,6 +5,7 @@ import { scanTenders, inspectPage } from "../services/portal.service.js";
 import { automation } from "../services/automation.service.js";
 import { getActiveBrowserSessionId } from "../services/logger.service.js";
 import { JobLog } from "../models/JobLog.js";
+import { parseRunConfig } from "../utils/runConfig.js";
 
 const ok = (res, extra = {}) => res.json({ ok: true, ...extra });
 
@@ -24,8 +25,16 @@ export async function activity(req, res) {
   ok(res, { logs });
 }
 
+// export async function openBrowser(req, res) {
+//   await browser.open(await getSettings());
+//   ok(res);
+// }
+
 export async function openBrowser(req, res) {
-  await browser.open(await getSettings());
+  const run = parseRunConfig(req.body);
+  if (!run) return res.status(400).json({ ok: false, error: "Sabhi fields sahi se bharo" });
+  if (browser.isOpen()) return res.status(400).json({ ok: false, error: "Pehle Close browser karo" });
+  await browser.open(await getSettings(), run);
   ok(res);
 }
 

@@ -12,14 +12,16 @@ import { computeThreeDigitFreightBid } from "./formula.service.js";
 let context = null;
 
 // Baad me ye values database se aayengi
-const SEARCH_FILTERS = {
-  shipFromPlant: "TANDA CEMENT WORKS",
-  depot: "GORAKHPUR",
-};
-const ALLOWED_SPI = ["1156"];    // jin SPI number pe bid lagani hai, jaise ["1156", "1154"]
-const CLICK_SAVE = true;         // saare amount bharne ke baad Save click karo
-const CONFIRM_SAVE = "No";       // "Do you want to save ?" par: "No" ya "Yes"
-const SEARCH_EVERY_MS = 60_000;  // list aane tak har 1 min Search
+// const SEARCH_FILTERS = {
+//   shipFromPlant: "TANDA CEMENT WORKS",
+//   depot: "GORAKHPUR",
+// };
+// const ALLOWED_SPI = ["1156"];    // jin SPI number pe bid lagani hai, jaise ["1156", "1154"]
+// const CLICK_SAVE = true;         // saare amount bharne ke baad Save click karo
+// const CONFIRM_SAVE = "No";       // "Do you want to save ?" par: "No" ya "Yes"
+// const SEARCH_EVERY_MS = 60_000;  // list aane tak har 1 min Search
+// Ye values admin panel se aati hain, sirf memory me rehti hain
+let SEARCH_FILTERS, ALLOWED_SPI, CLICK_SAVE, CONFIRM_SAVE, SEARCH_EVERY_MS, PORTAL_LOGIN;
 
 const urlMatches = (url, parts) => parts.every((p) => url.includes(p));
 
@@ -74,8 +76,11 @@ async function openEbiddingApp(page) {
   await log(null, "info", "E-Bidding tile clicked");
 
   await log(null, "success", "E-Bidding page opened");
-  await configureEbiddingSearch(appPage);
+  // await configureEbiddingSearch(appPage);
+  //   waitForListAndProcess(appPage).catch((e) => log(null, "error", `Order processing failed: ${e.message}`));
+    if (await configureEbiddingSearch(appPage)) {
     waitForListAndProcess(appPage).catch((e) => log(null, "error", `Order processing failed: ${e.message}`));
+  }
   return appPage;
 }
 
@@ -173,8 +178,8 @@ async function configureEbiddingSearch(page) {
     await page.getByText(/^Ship From Plant\s*:/i).filter({ visible: true }).first()
       .waitFor({ state: "visible", timeout: 15000 });
 
-    if (!(await selectSearchFilter(page, "Ship From Plant", SEARCH_FILTERS.shipFromPlant))) return;
-    if (!(await selectSearchFilter(page, "Depot", SEARCH_FILTERS.depot))) return;
+    if (!(await selectSearchFilter(page, "Ship From Plant", SEARCH_FILTERS.shipFromPlant))) return false;
+    if (!(await selectSearchFilter(page, "Depot", SEARCH_FILTERS.depot))) return false;
 
     await log(null, "info", "Clicking Search");
     await page.locator("button:visible")
@@ -191,9 +196,11 @@ async function configureEbiddingSearch(page) {
     } catch {
       await log(null, "warn", "No orders showing after Search; check Assigned Date on the portal");
     }
+    return true;
   } catch (e) {
     console.error(e); // poora stack terminal me
     await log(null, "error", `E-Bidding search failed: ${e.message}`);
+    return false;
   }
 }
 
@@ -401,14 +408,15 @@ async function openVendorLogin(page) {
       return;
     }
 
-    if (!env.portalUsername || !env.portalPassword) {
-      await log(
-        null,
-        "warn",
-        "PORTAL_USERNAME / PORTAL_PASSWORD .env me set nahi hain; login fields sirf open rahenge"
-      );
-      return;
-    }
+    // if (!env.portalUsername || !env.portalPassword) {
+    //   await log(
+    //     null,
+    //     "warn",
+    //     "PORTAL_USERNAME / PORTAL_PASSWORD .env me set nahi hain; login fields sirf open rahenge"
+    //   );
+    //   return;
+    // }
+    
 
     // Login form ke actual input IDs may change. Password field ko fixed HTML type se
     // aur username ko visible text field/known user attributes se identify karte hain.
@@ -422,6 +430,9 @@ async function openVendorLogin(page) {
       'input:visible:not([type])[name*="user" i], ' +
       'input:visible:not([type])[placeholder*="user" i]'
     ).first();
+
+        await usernameInput.fill(PORTAL_LOGIN.username);
+    await passwordInput.fill(PORTAL_LOGIN.password);
 
     if (await usernameInput.count() === 0) {
       // Fiori page par generic text input bhi ho sakta hai; password ke alawa
@@ -455,12 +466,22 @@ async function openVendorLogin(page) {
   } catch (e) {
     // Flow incomplete ho to browser manually usable rahe; tender automation ko
     // is navigation error se band mat karo.
+        // await log(null, "warn", `Vendor login navigation incomplete: ${e.message.split("\n")[0]}`);
     await log(null, "warn", `Vendor login navigation incomplete: ${e.message}`);
   }
 }
 
-export async function open(settings) {
+// export async function open(settings) {
+//   if (context) return;
+export async function open(settings, run) {
   if (context) return;
+
+  SEARCH_FILTERS = { shipFromPlant: run.shipFromPlant, depot: run.depot };
+  ALLOWED_SPI = run.spi;
+  CLICK_SAVE = run.clickSave === "Yes";
+  CONFIRM_SAVE = run.confirmSave;
+  SEARCH_EVERY_MS = run.searchMinutes * 60_000;
+  PORTAL_LOGIN = { username: run.username, password: run.password };
 
   context = await chromium.launchPersistentContext(env.browserProfileDir, {
     headless: env.headless,
@@ -494,6 +515,8 @@ export async function open(settings) {
 
   // Har naye document me helpers inject
   await context.addInitScript({ content: HELPER_SRC });
+
+    await context.clearCookies(); // purani ID ka login reuse na ho
 
   const page = context.pages()[0] || (await context.newPage());
   page.goto(settings.portalUrl, { waitUntil: "domcontentloaded" }).catch(() => {});
