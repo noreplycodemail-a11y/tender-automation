@@ -3,23 +3,36 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title><%= title %> · Tender Automation</title>
+  <title><%= title %> · TenderBot</title>
   <link rel="stylesheet" href="/css/app.css">
   <script defer src="/socket.io/socket.io.js"></script>
   <script defer src="/js/common.js"></script>
+  <script defer src="/js/ui.js"></script>
 </head>
 <body>
   <aside class="sidebar">
-    <div class="brand">Tender<span>Bot</span></div>
+    <div class="side-top">
+      <div class="brand">Tender<span>Bot</span></div>
+      <button type="button" class="nav-toggle" id="nav-toggle" aria-label="Toggle sidebar">☰</button>
+    </div>
     <nav>
-      <a href="/" class="<%= title === 'Bidding' ? 'active' : '' %>">Bidding</a>
-      <a href="/history" class="<%= title === 'History' ? 'active' : '' %>">History</a>
-      <a href="/settings" class="<%= title === 'Settings' ? 'active' : '' %>">Settings</a>
+      <a href="/" title="Bidding Console" class="<%= title === 'Bidding' ? 'active' : '' %>"><i>⚡</i><span class="label">Bidding Console</span></a>
+      <a href="/history" title="Activity History" class="<%= title === 'History' ? 'active' : '' %>"><i>◷</i><span class="label">Activity History</span></a>
+      <a href="/settings" title="Settings" class="<%= title === 'Settings' ? 'active' : '' %>"><i>⚙</i><span class="label">Settings</span></a>
     </nav>
-    <form method="post" action="/logout" class="logout">
-      <small><%= admin %></small>
-      <button class="btn btn-ghost btn-sm">Logout</button>
-    </form>
+    <div class="credit label">
+      <span>Designed and developed by</span>
+      <a href="https://codecrafter.co.in/" target="_blank" rel="noopener noreferrer"><img src="/image/CodeCrafterlogo.webp" alt="Code Crafter"></a>
+    </div>
+    <div class="side-foot">
+      <div class="user">
+        <b class="avatar"><%= String(admin || 'A').charAt(0).toUpperCase() %></b>
+        <div class="label"><strong><%= admin %></strong><small>Administrator</small></div>
+      </div>
+      <form method="post" action="/logout">
+        <button class="signout" title="Sign out"><i>⏻</i><span class="label">Sign out</span></button>
+      </form>
+    </div>
   </aside>
   <main class="content">
     <% if (flash) { %><div class="flash flash-<%= flash.type %>"><%= flash.text %></div><% } %>

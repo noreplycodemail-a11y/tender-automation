@@ -1,54 +1,73 @@
-<h1>Bidding</h1>
-<form class="card" id="run-form" autocomplete="off">
-  <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px">
-    <label>Portal ID <input name="username" required></label>
-    <label>Portal Password <input type="password" name="password" autocomplete="new-password" required></label>
-    <label>Ship From Plant
-      <select name="shipFromPlant" required>
-        <option selected>TANDA CEMENT WORKS</option>
-        <option>UTCL TANDA HUB</option>
-      </select>
-    </label>
-    <label>Depot
-      <select name="depot" required>
-        <% ['LUCKNOW','AYODHYA','SITAPUR','GONDA','UTCL TANDA HUB','GORAKHPUR','MAU','DEORIA','BASTI'].forEach(d => { %>
-          <option <%= d === 'GORAKHPUR' ? 'selected' : '' %>><%= d %></option>
-        <% }) %>
-      </select>
-    </label>
-    <label>Allowed SPI (comma se alag)
-      <input name="spi" value="1126" pattern="\s*\d+(\s*,\s*\d+)*\s*" required>
-    </label>
-    <label>Click Save
-      <select name="clickSave" required><option selected>Yes</option><option>No</option></select>
-    </label>
-    <label>"Do you want to save?" par
-      <select name="confirmSave" required><option selected>No</option><option>Yes</option></select>
-    </label>
-    <label>Search har
-      <select name="searchMinutes" required>
-        <% [1,2,5,10,15,30].forEach(m => { %><option value="<%= m %>"><%= m %> min</option><% }) %>
-      </select>
-    </label>
+<header class="banner">
+  <div>
+    <h1>Bidding Console</h1>
+    <p>Configure your session and monitor bids in real time.</p>
+    <span id="state" class="status-pill">Checking status…</span>
   </div>
-  <div class="row">
-    <button type="button" class="btn btn-primary" id="open">Open browser</button>
-    <button type="button" class="btn btn-danger" id="close">Close browser</button>
-    <span id="state" class="muted"></span>
+  <svg class="route" viewBox="0 0 560 170" aria-hidden="true">
+    <path d="M20 130C150 10 250 200 380 80S500 50 540 40"/>
+    <circle cx="20" cy="130" r="7"/><circle cx="540" cy="40" r="7"/>
+    <text x="6" y="158">Plant</text><text x="505" y="22">Depot</text>
+    <g class="truck"><rect x="-18" y="-18" width="24" height="15" fill="#fff"/><rect x="8" y="-13" width="11" height="10" fill="#ffc61a"/><circle cx="-10" cy="0" r="4"/><circle cx="12" cy="0" r="4"/></g>
+  </svg>
+</header>
+
+<form id="run-form" autocomplete="off">
+  <div class="panels">
+    <section class="card stack">
+      <h3>Portal Credentials</h3>
+      <label>Vendor ID <input name="username" required></label>
+      <label>Password <input type="password" name="password" autocomplete="new-password" required></label>
+      <small class="muted">Used for this session only.</small>
+    </section>
+
+    <section class="card stack">
+      <h3>Lane Filters</h3>
+      <label>Ship From Plant
+        <select name="shipFromPlant" required><option selected>TANDA CEMENT WORKS</option><option>UTCL TANDA HUB</option></select>
+      </label>
+      <label>Depot
+        <select name="depot" required>
+          <% ['LUCKNOW','AYODHYA','SITAPUR','GONDA','UTCL TANDA HUB','GORAKHPUR','MAU','DEORIA','BASTI'].forEach(d => { %>
+            <option <%= d === 'GORAKHPUR' ? 'selected' : '' %>><%= d %></option>
+          <% }) %>
+        </select>
+      </label>
+      <label>Eligible SPI Codes <small>Separate multiple codes with commas</small>
+        <input name="spi" value="1126" pattern="\s*\d+(\s*,\s*\d+)*\s*" required>
+      </label>
+    </section>
+
+    <section class="card stack">
+      <h3>Bid Automation</h3>
+      <label>Auto Save Bids
+        <select name="clickSave" required><option selected>Yes</option><option>No</option></select>
+      </label>
+      <label>Save Confirmation Response <small>"No" cancels the submission</small>
+        <select name="confirmSave" required><option selected>No</option><option>Yes</option></select>
+      </label>
+      <label>Order Refresh Interval
+        <select name="searchMinutes" required>
+          <% [1,2,5,10,15,30].forEach(m => { %><option value="<%= m %>">Every <%= m %> min</option><% }) %>
+        </select>
+      </label>
+    </section>
+  </div>
+
+  <div class="actions">
+    <button type="button" class="btn btn-primary btn-xl" id="open">Launch Bidding Session</button>
+    <button type="button" class="btn btn-danger btn-xl" id="close">Terminate Session</button>
   </div>
 </form>
-<!-- <script defer src="/js/dashboard.js"></script>
-<script defer src="/js/run-form.js"></script> -->
+
 <section class="card">
   <div class="between">
-    <h3>Live activity</h3>
-    <label class="activity-filter" id="activity-filter-wrap" <%= activeSessionId ? 'hidden' : '' %>>Browser session
+    <h3>Live Activity Stream</h3>
+    <label class="activity-filter" id="activity-filter-wrap" <%= activeSessionId ? 'hidden' : '' %>>Session history
       <select id="activity-session">
-        <option value="">Select browser session</option>
+        <option value="">Select a session</option>
         <% sessions.forEach(s => { %>
-          <option value="<%= s._id %>" <%= activeSessionId && activeSessionId === String(s._id) ? 'selected' : '' %>>
-            <%= new Date(s.openedAt).toLocaleString('en-IN') %><%= s.closedAt ? ' - Closed' : ' - Open' %>
-          </option>
+          <option value="<%= s._id %>" <%= activeSessionId && activeSessionId === String(s._id) ? 'selected' : '' %>><%= new Date(s.openedAt).toLocaleString('en-IN') %><%= s.closedAt ? ' - Closed' : ' - Open' %></option>
         <% }) %>
       </select>
     </label>
