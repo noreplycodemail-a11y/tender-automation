@@ -420,6 +420,44 @@ async function openVendorLogin(page) {
 
     // Login form ke actual input IDs may change. Password field ko fixed HTML type se
     // aur username ko visible text field/known user attributes se identify karte hain.
+    // const passwordInput = page.locator('input[type="password"]:visible').first();
+    // await passwordInput.waitFor({ state: "visible", timeout: 30000 });
+
+    // let usernameInput = page.locator(
+    //   'input:visible[type="text"][name*="user" i], ' +
+    //   'input:visible[type="text"][id*="user" i], ' +
+    //   'input:visible[type="text"][placeholder*="user" i], ' +
+    //   'input:visible:not([type])[name*="user" i], ' +
+    //   'input:visible:not([type])[placeholder*="user" i]'
+    // ).first();
+
+    //     await usernameInput.fill(PORTAL_LOGIN.username);
+    // await passwordInput.fill(PORTAL_LOGIN.password);
+
+    // if (await usernameInput.count() === 0) {
+    //   // Fiori page par generic text input bhi ho sakta hai; password ke alawa
+    //   // visible text input ko username fallback ke roop me use karo.
+    //   usernameInput = page.locator(
+    //     'input:visible[type="text"], input:visible:not([type])'
+    //   ).first();
+    // }
+    // await usernameInput.waitFor({ state: "visible", timeout: 10000 });
+
+    // await usernameInput.fill(env.portalUsername);
+    // await passwordInput.fill(env.portalPassword);
+    //     if (await usernameInput.count() === 0) {
+    //   // Fiori page par generic text input bhi ho sakta hai
+    //   usernameInput = page.locator(
+    //     'input:visible[type="text"], input:visible:not([type])'
+    //   ).first();
+    // }
+    // await usernameInput.waitFor({ state: "visible", timeout: 10000 });
+
+    // await usernameInput.fill(PORTAL_LOGIN.username);
+    // await passwordInput.fill(PORTAL_LOGIN.password);
+    // await log(null, "success", "Vendor login User and Password fields filled");
+
+        // Login form ke actual input IDs may change
     const passwordInput = page.locator('input[type="password"]:visible').first();
     await passwordInput.waitFor({ state: "visible", timeout: 30000 });
 
@@ -431,20 +469,16 @@ async function openVendorLogin(page) {
       'input:visible:not([type])[placeholder*="user" i]'
     ).first();
 
-        await usernameInput.fill(PORTAL_LOGIN.username);
-    await passwordInput.fill(PORTAL_LOGIN.password);
-
     if (await usernameInput.count() === 0) {
-      // Fiori page par generic text input bhi ho sakta hai; password ke alawa
-      // visible text input ko username fallback ke roop me use karo.
+      // Fiori page par generic text input bhi ho sakta hai
       usernameInput = page.locator(
         'input:visible[type="text"], input:visible:not([type])'
       ).first();
     }
     await usernameInput.waitFor({ state: "visible", timeout: 10000 });
 
-    await usernameInput.fill(env.portalUsername);
-    await passwordInput.fill(env.portalPassword);
+    await usernameInput.fill(PORTAL_LOGIN.username);
+    await passwordInput.fill(PORTAL_LOGIN.password);
     await log(null, "success", "Vendor login User and Password fields filled");
 
     // 1. Login ke baad credentials submit karna hai. Fixed text-based Log On locator
