@@ -15,5 +15,10 @@ export const env = {
   headless: bool(process.env.HEADLESS, false),
   browserProfileDir: path.resolve(process.env.BROWSER_PROFILE_DIR || "./browser-profile"),
   browserExecutablePath: process.env.BROWSER_EXECUTABLE_PATH || undefined,
+  // Eye2Serve portal credentials. Values are read only from .env and never stored in source code.
+  portalUsername: process.env.PORTAL_USERNAME || "",
+  portalPassword: process.env.PORTAL_PASSWORD || "",
+  ebiddingShipFromPlant: process.env.EBIDDING_SHIP_FROM_PLANT || "",
+  ebiddingDepot: process.env.EBIDDING_DEPOT || "",
   dataDir: path.resolve("./data"),
 };
