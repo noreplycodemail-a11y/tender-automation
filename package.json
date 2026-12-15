@@ -8,7 +8,8 @@
     "node": ">=20"
   },
   "scripts": {
-    "start": "node src/server.js",
+    "start": "node start.js",
+    "browsers": "set PLAYWRIGHT_BROWSERS_PATH=0&& playwright install chromium",
     "dev": "node --watch src/server.js",
     "inspect": "node scripts/inspect.js",
     "test": "node --test"
