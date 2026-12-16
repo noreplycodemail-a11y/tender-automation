@@ -155,3 +155,13 @@ input:focus,select:focus{border-color:#0c1426}
 .nav-min .credit{visibility:hidden}
 .login-side{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:22px;min-height:100vh;padding:24px 24px 88px}
 .login-side .credit{position:absolute;right:24px;bottom:18px;left:24px;margin-bottom:0}
+
+
+/* Fixed footer credit (all admin pages) */
+.site-footer{position:fixed;bottom:0;left:240px;right:0;height:52px;z-index:10;display:flex;align-items:center;justify-content:center;gap:14px;background:#ffffff;border-top:3px solid var(--brand);color: #070a11;font-size:15px;font-weight:600;transition:left .32s cubic-bezier(.4,0,.2,1)}
+.site-footer a{display:flex;transition:transform .2s}
+.site-footer a:hover{transform:translateY(-2px)}
+.site-footer img{display:block;max-height:28px;max-width:140px}
+.nav-min .site-footer{left:66px}
+.content{padding-bottom:84px}
+@media(max-width:850px){.site-footer,.nav-min .site-footer{left:0}}

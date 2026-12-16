@@ -21,7 +21,7 @@ let context = null;
 // const CONFIRM_SAVE = "No";       // "Do you want to save ?" par: "No" ya "Yes"
 // const SEARCH_EVERY_MS = 60_000;  // list aane tak har 1 min Search
 // Ye values admin panel se aati hain, sirf memory me rehti hain
-let SEARCH_FILTERS, ALLOWED_SPI, CLICK_SAVE, CONFIRM_SAVE, SEARCH_EVERY_MS, PORTAL_LOGIN;
+let SEARCH_FILTERS, ALLOWED_SPI, DESTINATIONS, QUANTITIES, CLICK_SAVE, CONFIRM_SAVE, SEARCH_EVERY_MS, PORTAL_LOGIN;
 
 const urlMatches = (url, parts) => parts.every((p) => url.includes(p));
 
@@ -207,6 +207,26 @@ async function configureEbiddingSearch(page) {
 // Page se saare orders padhta hai
 // Page se saare orders padhta hai
 // Page se saare orders padhta hai
+// function readOrders() {
+//   const rows = [...document.querySelectorAll("tr")]
+//     .filter((r) => r.getClientRects().length && r.querySelector('input[id*="idBidAmount"]'));
+//   if (!rows.length) return [];
+//   const heads = [...rows[0].closest("table").querySelectorAll("thead tr > *")]
+//     .map((h) => h.innerText.replace(/\s/g, "").toLowerCase());
+//   const cell = (row, name) => (row.children[heads.indexOf(name)]?.innerText || "").replace(/\s+/g, " ").trim();
+//   return rows.map((r) => {
+//     const input = r.querySelector('input[id*="idBidAmount"]');
+//     return {
+//       orderId: cell(r, "coforderid"),
+//       spi: cell(r, "spi").match(/^\d+/)?.[0] || "",
+//       freight: cell(r, "freight"), // SPI ke just baad wala Freight column
+//       editable: !input.disabled && !input.readOnly, // expire hone par false
+//     };
+//   });
+// }
+
+// const isPending = (o, handled) => o.editable && ALLOWED_SPI.includes(o.spi) && !handled.has(o.orderId);
+
 function readOrders() {
   const rows = [...document.querySelectorAll("tr")]
     .filter((r) => r.getClientRects().length && r.querySelector('input[id*="idBidAmount"]'));
@@ -220,12 +240,21 @@ function readOrders() {
       orderId: cell(r, "coforderid"),
       spi: cell(r, "spi").match(/^\d+/)?.[0] || "",
       freight: cell(r, "freight"), // SPI ke just baad wala Freight column
+      destination: cell(r, "destination"),
+      quantity: Number(cell(r, "orderquantity").replace(/,/g, "")),
       editable: !input.disabled && !input.readOnly, // expire hone par false
     };
   });
 }
 
-const isPending = (o, handled) => o.editable && ALLOWED_SPI.includes(o.spi) && !handled.has(o.orderId);
+// Spaces, brackets aur capital letters ignore karke compare karta hai
+const norm = (s) => String(s).toLowerCase().replace(/[^a-z0-9]/g, "");
+
+const isPending = (o, handled) =>
+  o.editable && !handled.has(o.orderId) &&
+  ALLOWED_SPI.includes(o.spi) &&
+  DESTINATIONS.includes(norm(o.destination)) &&
+  QUANTITIES.includes(o.quantity);
 
 // Popup aaye to message padh kar band karta hai; na aaye to null
 // Popup aaye to message padh kar band karta hai; na aaye to null
@@ -330,6 +359,8 @@ async function waitForListAndProcess(page) {
       if (!slotOpen) {
         slotOpen = true;
         await log(null, "success", "Order list received, auto Search stopped");
+        const matched = orders.filter((o) => isPending(o, new Set())).length;
+        await log(null, "info", `${matched} of ${orders.length} order(s) match your filters`);
         await page.waitForTimeout(500); // table poori render hone do
         continue;
       }
@@ -512,6 +543,8 @@ export async function open(settings, run) {
 
   SEARCH_FILTERS = { shipFromPlant: run.shipFromPlant, depot: run.depot };
   ALLOWED_SPI = run.spi;
+  DESTINATIONS = run.destinations.map(norm);
+  QUANTITIES = run.quantities;
   CLICK_SAVE = run.clickSave === "Yes";
   CONFIRM_SAVE = run.confirmSave;
   SEARCH_EVERY_MS = run.searchMinutes * 60_000;
